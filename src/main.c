@@ -26,6 +26,7 @@ static u16 oldPad=0;
 static u8 mainSelection=0, navRepeat=0;
 static u16 navPrevious=0;
 static GameState gameState=STATE_SPLASH;
+static bool menuMusicActive=FALSE;
 static u16 ruFontTileBase=0;
 static u32 ruFontTiles[RU_GLYPH_COUNT*8];
 
@@ -250,6 +251,24 @@ static void drawControls(void)
     drawCenteredRussian("C: НАЗАД В ЧАТЕ",27,FALSE);
 }
 
+static void startMenuMusic(void)
+{
+    if(!menuMusicActive)
+    {
+        XGM2_play(menu_music);
+        menuMusicActive=TRUE;
+    }
+}
+
+static void stopMenuMusic(void)
+{
+    if(menuMusicActive)
+    {
+        XGM2_stop();
+        menuMusicActive=FALSE;
+    }
+}
+
 static void enterMainMenuFromSplash(void)
 {
     gameState=STATE_MAIN_MENU;
@@ -257,6 +276,7 @@ static void enterMainMenuFromSplash(void)
     navPrevious=0;
     navRepeat=0;
     drawMainMenu();
+    startMenuMusic();
 }
 
 static bool menuDirection(u16 pad,u16 *direction)
@@ -357,6 +377,7 @@ static void showYunoMetaError(YunoMetaResult r)
     gameState=STATE_MAIN_MENU;
     mainSelection=0;
     drawMainMenu();
+    startMenuMusic();
 }
 
 static bool drawPhoneImage(void)
@@ -444,6 +465,7 @@ int main(bool hardReset)
     YunoMetaResult result;
     (void)hardReset;
 
+    stopMenuMusic();
     YunoMeta_destroy();
     spritesInitialized=SPR_isInitialized();
     gameState=STATE_SPLASH;
@@ -482,6 +504,7 @@ int main(bool hardReset)
             {
                 if(mainSelection==0)
                 {
+                    stopMenuMusic();
                     result=startGame();
                     if(result!=YUNO_META_OK)showYunoMetaError(result);
                 }

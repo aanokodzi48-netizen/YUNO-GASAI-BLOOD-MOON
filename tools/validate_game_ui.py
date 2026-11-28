@@ -11,6 +11,8 @@ required = {
     "fixed movement step": "#define PLAYER_STEP 2",
     "phone contacts state": "STATE_PHONE_CONTACTS",
     "phone chat state": "STATE_PHONE_CHAT",
+    "XGM2 menu music playback": "XGM2_play(menu_music);",
+    "XGM2 menu music stop": "XGM2_stop();",
     "six-button X selection": "pressed&BUTTON_X",
     "C returns from chat": "pressed&BUTTON_C",
     "image-backed phone renderer": "VDP_drawImageEx(BG_B,&phone_ui",
@@ -45,6 +47,25 @@ if "else if(pressed&BUTTON_C)" not in source:
     raise SystemExit("FAIL: C must return from chat to contacts")
 if 'IMAGE phone_ui "phone_ui.png" BEST' not in resources:
     raise SystemExit("FAIL: phone image missing from resources.res")
+menu_entry = source.split("static void enterMainMenuFromSplash(void)", 1)[1].split("\n}", 1)[0]
+if "startMenuMusic();" not in menu_entry:
+    raise SystemExit("FAIL: menu music must start when the main menu opens")
+
+start_error = source.split("static void showYunoMetaError(", 1)[1].split("\n}", 1)[0]
+if "startMenuMusic();" not in start_error:
+    raise SystemExit("FAIL: menu music must restart after returning from the start-error screen")
+
+start_branch = source.split("if(mainSelection==0)", 1)[1].split("\n                else", 1)[0]
+if "stopMenuMusic();" not in start_branch or start_branch.index("stopMenuMusic();") > start_branch.index("result=startGame();"):
+    raise SystemExit("FAIL: menu music must stop before game initialization")
+
+if "static void startMenuMusic(void)" not in source or "XGM2_play(menu_music);" not in source:
+    raise SystemExit("FAIL: XGM2 menu playback helper missing")
+if "static void stopMenuMusic(void)" not in source or "XGM2_stop();" not in source:
+    raise SystemExit("FAIL: XGM2 menu stop helper missing")
+if 'XGM2 menu_music "menu_music.vgm"' not in resources:
+    raise SystemExit("FAIL: menu VGM resource missing")
+
 if "VDP_drawText(" in source:
     raise SystemExit("FAIL: default-font/English screen text remains")
 
@@ -60,4 +81,4 @@ for index, glyph in enumerate(glyphs):
     if len(values) != 8 or any(not v.isdigit() or not 0 <= int(v) <= 255 for v in values):
         raise SystemExit(f"FAIL: malformed 8x8 glyph at index {index}")
 
-print("OK: fixed movement, image-backed phone, Russian font, X/C/START transitions")
+print("OK: fixed movement, image-backed phone, Russian font, X/C/START transitions, menu music start/stop")
