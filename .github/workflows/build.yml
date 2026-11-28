@@ -44,6 +44,8 @@ jobs:
         run: python3 tools/validate_yuno_assets.py res
       - name: Validate game UI logic
         run: python3 tools/validate_game_ui.py src/main.c res/resources.res
+      - name: Generate Mega Drive menu VGM
+        run: python3 tools/generate_menu_music.py res/menu_music.vgm
       - name: Validate Mega Drive menu VGM
         run: python3 tools/validate_menu_music.py res/menu_music.vgm
       - name: Compile game ROM

@@ -188,11 +188,14 @@ track_samples = int(round(end_tick * samples_per_tick_num))
 header = bytearray(0x100)
 header[0:4] = b'Vgm '
 struct.pack_into('<I', header, 0x08, 0x00000171)
-struct.pack_into('<I', header, 0x10, track_samples)
-struct.pack_into('<I', header, 0x14, 0x100 - 0x1C)
+struct.pack_into('<I', header, 0x0C, SN_CLOCK)
 struct.pack_into('<I', header, 0x18, track_samples)
-struct.pack_into('<I', header, 0x1C, 60)
-struct.pack_into('<I', header, 0x20, SN_CLOCK)
+struct.pack_into('<I', header, 0x1C, 0x100 - 0x1C)
+struct.pack_into('<I', header, 0x20, track_samples)
+struct.pack_into('<I', header, 0x24, 60)
+struct.pack_into('<H', header, 0x28, 0x0009)
+header[0x2A] = 0x10
+header[0x2B] = 0x00
 struct.pack_into('<I', header, 0x2C, YM_CLOCK)
 struct.pack_into('<I', header, 0x34, 0xCC)
 body = bytes(setup_and_track) + b'\x66'

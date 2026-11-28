@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the checked-in Mega Drive VGM music resource before SGDK conversion."""
+"""Validate the generated Mega Drive VGM music resource before SGDK conversion."""
 from pathlib import Path
 import struct
 import sys
@@ -10,10 +10,10 @@ if len(data) < 0x101 or data[:4] != b'Vgm ':
     raise SystemExit('FAIL: missing/short VGM header')
 version = struct.unpack_from('<I', data, 0x08)[0]
 eof = struct.unpack_from('<I', data, 0x04)[0] + 4
-loop_rel = struct.unpack_from('<I', data, 0x14)[0]
-loop_samples = struct.unpack_from('<I', data, 0x18)[0]
-total_samples = struct.unpack_from('<I', data, 0x10)[0]
-sn_clock = struct.unpack_from('<I', data, 0x20)[0] & 0x3FFFFFFF
+loop_rel = struct.unpack_from('<I', data, 0x1C)[0]
+loop_samples = struct.unpack_from('<I', data, 0x20)[0]
+total_samples = struct.unpack_from('<I', data, 0x18)[0]
+sn_clock = struct.unpack_from('<I', data, 0x0C)[0] & 0x3FFFFFFF
 ym_clock = struct.unpack_from('<I', data, 0x2C)[0] & 0x3FFFFFFF
 data_rel = struct.unpack_from('<I', data, 0x34)[0]
 data_start = (0x34 + data_rel) if data_rel else 0x40
@@ -24,6 +24,10 @@ if version < 0x150 or data_start < 0x40 or data_start >= len(data):
     raise SystemExit('FAIL: invalid VGM version/data offset')
 if not (0 < total_samples and 0 < loop_samples <= total_samples):
     raise SystemExit('FAIL: invalid VGM total/loop sample count')
+if struct.unpack_from('<I', data, 0x24)[0] != 60:
+    raise SystemExit('FAIL: expected 60 Hz NTSC VGM timing')
+if struct.unpack_from('<H', data, 0x28)[0] != 0x0009 or data[0x2A] != 0x10:
+    raise SystemExit('FAIL: SN76489 feedback/shift-register settings do not match Mega Drive')
 if not (data_start <= loop_start < len(data)):
     raise SystemExit('FAIL: invalid VGM loop pointer')
 if sn_clock != 3579545 or ym_clock != 7670454:
