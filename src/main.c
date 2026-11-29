@@ -481,6 +481,9 @@ int main(bool hardReset)
     JOY_update();
     oldPad=JOY_readJoypad(JOY_1);
     drawSplash();
+    /* Start the menu soundtrack immediately on cartridge entry.
+       It continues through splash/menu/controls until gameplay is selected. */
+    startMenuMusic();
 
     while(1)
     {

@@ -74,6 +74,8 @@ if abs(wait_samples - total_samples) > 2:
     raise SystemExit(f'FAIL: wait duration mismatch ({wait_samples} != {total_samples})')
 if loop_samples != total_samples or loop_start != data_start:
     raise SystemExit('FAIL: expected a full-track loop from the VGM data start')
-if total_samples < 44100 * 45:
-    raise SystemExit('FAIL: menu arrangement is unexpectedly short')
+if total_samples < 44100 * 15:
+    raise SystemExit('FAIL: the opening-riff loop is unexpectedly short')
+if commands[0x50] < 30:
+    raise SystemExit('FAIL: the SN76489 backbeat is missing')
 print(f'OK: {path} VGM {version:08X}, {len(data)} bytes, {total_samples/44100:.2f}s loop, YM2612+SN76489')

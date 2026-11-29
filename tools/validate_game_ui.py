@@ -66,6 +66,12 @@ if "static void stopMenuMusic(void)" not in source or "XGM2_stop();" not in sour
 if 'XGM2 menu_music "menu_music.vgm"' not in resources:
     raise SystemExit("FAIL: menu VGM resource missing")
 
+boot_sequence = source.split("int main(bool hardReset)", 1)[1].split("while(1)", 1)[0]
+if "drawSplash();" not in boot_sequence or "startMenuMusic();" not in boot_sequence:
+    raise SystemExit("FAIL: menu music must start at game boot")
+if boot_sequence.index("drawSplash();") > boot_sequence.index("startMenuMusic();"):
+    raise SystemExit("FAIL: menu music should start immediately after the opening screen is drawn")
+
 if "VDP_drawText(" in source:
     raise SystemExit("FAIL: default-font/English screen text remains")
 
@@ -81,4 +87,4 @@ for index, glyph in enumerate(glyphs):
     if len(values) != 8 or any(not v.isdigit() or not 0 <= int(v) <= 255 for v in values):
         raise SystemExit(f"FAIL: malformed 8x8 glyph at index {index}")
 
-print("OK: fixed movement, image-backed phone, Russian font, X/C/START transitions, menu music start/stop")
+print("OK: fixed movement, image-backed phone, Russian font, X/C/START transitions, immediate menu music start/stop")

@@ -11,9 +11,9 @@ import sys
 from pathlib import Path
 
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else 'res/menu_music.vgm')
-BPM = 117.45
-BARS = 32
-TICKS_PER_BAR = 16
+BPM = 115.0
+BARS = 8
+TICKS_PER_BAR = 32
 SAMPLE_RATE = 44100
 YM_CLOCK = 7670454
 SN_CLOCK = 3579545
@@ -105,63 +105,65 @@ for val in (0x9F, 0xBF, 0xDF, 0xFF):
     add_event(0, bytes((0x50, val)), 1)
 sn_write(0, 0xE4, 1)
 
-CHORDS = [
-    (39, [51, 54, 58]),
-    (35, [47, 51, 54]),
-    (42, [54, 58, 61]),
-    (37, [49, 53, 56]),
+# Actual opening guitar figure from the song's tablature:
+# two riff bars repeated twice, then two palm-muted bars repeated twice.
+RIFF = [
+    ('----4===--6===7=x-6=x-4===--6===',
+     '0-0-4===--6===7=x-6=x-4===0-6===',
+     '--------------------------------'),
+    ('----4===--6===--7=====6=----4===',
+     '0-0-4===--6===0-7=====6=0-0-4===',
+     '--------------------------------'),
 ]
-MELODY = [
-    [(86,2),(87,4),(82,2),(85,2),(82,2),(78,4)],
-    [(80,4),(78,2),(80,2),(82,4),(83,4)],
-    [(85,2),(82,2),(80,4),(78,2),(80,2),(82,4)],
-    [(83,4),(82,2),(80,2),(78,8)],
-    [(87,2),(85,2),(83,4),(82,2),(80,2),(78,4)],
-    [(80,2),(82,2),(85,4),(87,2),(85,2),(82,4)],
-    [(85,2),(83,2),(82,4),(80,2),(78,2),(75,4)],
-    [(78,4),(80,4),(82,4),(83,4)],
+CHUG = [
+    ('0-0-0-0---0-0---0-0-0-0-0-0-0-',
+     '0-0-0-0---0-0---0-0-0-0-0-0-0-',
+     '--------------------------------'),
+    ('0-0-0-0---0-0---0-0-0-0-0-1=1=',
+     '0-0-0-0---0-0---0-0-0-0-0-0-0-',
+     '----------------------------3=3='),
 ]
+TAB_BARS = [RIFF[0], RIFF[1], RIFF[0], RIFF[1],
+            CHUG[0], CHUG[1], CHUG[0], CHUG[1]]
 
-for bar in range(BARS):
+def add_tab_row(row, open_note, bar_start, channel):
+    row = row.ljust(TICKS_PER_BAR, '-')
+    i = 0
+    while i < TICKS_PER_BAR:
+        if row[i].isdigit():
+            fret = int(row[i])
+            duration = 1
+            while i + duration < TICKS_PER_BAR and row[i + duration] == '=':
+                duration += 1
+            note = open_note + fret
+            if channel == 0:
+                fm_note(0, bar_start + i, duration, note + 24)
+            elif channel == 1:
+                fm_note(1, bar_start + i, duration, note + 12)
+            elif channel == 2:
+                fm_note(2, bar_start + i, duration, note)
+            else:
+                fm_note(3, bar_start + i, duration, note + 12)
+        i += 1
+
+# Tab string pitches: A2 (5th string), D2 (6th), and D3 (4th string).
+for bar, (a_row, d_low_row, d_mid_row) in enumerate(TAB_BARS):
     bar_start = bar * TICKS_PER_BAR
-    bass_root, chord = CHORDS[bar % 4]
-    melody = MELODY[bar % 8]
-    trans = -12 if 8 <= bar < 16 else 0
-    if 16 <= bar < 24 and (bar % 8) in (0, 4):
-        melody = [(p-2, d) for p,d in melody]
-    cursor = bar_start
-    for note, dur in melody:
-        fm_note(0, cursor, dur, max(48, min(96, note + trans)))
-        cursor += dur
+    add_tab_row(a_row, 45, bar_start, 0)
+    add_tab_row(a_row, 45, bar_start, 1)
+    add_tab_row(d_low_row, 38, bar_start, 2)
+    add_tab_row(d_mid_row, 50, bar_start, 3)
 
-    arp = [chord[0]+12, chord[2]+12, chord[1]+12, chord[2]+12] * 2
-    for k, note in enumerate(arp):
-        fm_note(1, bar_start + k*2, 2, note)
-
-    bass_pattern = [bass_root, bass_root+12, bass_root+7, bass_root+12,
-                    bass_root, bass_root+12, bass_root+7, bass_root+12]
-    for k, note in enumerate(bass_pattern):
-        fm_note(2, bar_start + k*2, 2, note)
-
-    if 4 <= bar < BARS - 1:
-        counter = [chord[2]+24, chord[1]+24, chord[0]+24, chord[1]+24]
-        for k, note in enumerate(counter):
-            fm_note(3, bar_start + 4 + k*4, 3, note)
-
-    psg_pattern = [chord[0]+24, chord[1]+24, chord[2]+24, chord[1]+24]
-    for k, note in enumerate(psg_pattern):
-        psg_note(0, bar_start + k*4 + 2, 2, note, 8)
-
+    # A steady, restrained SN76489 noise backbeat under the tabbed riff.
     for beat in range(4):
-        t = bar_start + beat*4
-        if beat % 2 == 0:
+        t = bar_start + beat * 8
+        if beat in (0, 2):
             sn_write(t, 0xE4, 2)
             sn_write(t, 0xF9, 3)
-            sn_write(t+1, 0xFF, 0)
         else:
             sn_write(t, 0xE7, 2)
             sn_write(t, 0xFC, 3)
-            sn_write(t+1, 0xFF, 0)
+        sn_write(t + 1, 0xFF, 0)
 
 end_tick = BARS * TICKS_PER_BAR
 for ch in range(4):
@@ -172,7 +174,7 @@ sn_write(end_tick, 0xFF, 0)
 
 setup_and_track = []
 last_sample = 0
-samples_per_tick_num = SAMPLE_RATE * 60.0 / (BPM * 4.0)
+samples_per_tick_num = SAMPLE_RATE * 60.0 / (BPM * 8.0)
 events.sort(key=lambda e: (e[0], e[1]))
 for tick, _, payload in events:
     target_sample = int(round(tick * samples_per_tick_num))
