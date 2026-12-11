@@ -20,6 +20,8 @@ required = {
     "phone VRAM budget guard": "phone_ui.tileset->numTile",
     "phone user VRAM base": "TILE_USER_INDEX",
     "sprite VRAM boundary": "TILE_SPRITE_INDEX",
+    "light-blue contact color": "RGB24_TO_VDPCOLOR(0x8DE8FF)",
+    "light-blue contact palette": "drawRussianTextWithPalette("> ЮКИ"",
     "Yuno hidden on phone": "YunoMeta_setVisible(FALSE)",
     "queued SAT DMA flushed at VBlank": "SYS_doVBlankProcess()",
     "Yuno restored on close": "YunoMeta_setVisible(TRUE)",
@@ -35,9 +37,30 @@ for forbidden in (
     if forbidden in source:
         raise SystemExit(f"FAIL: obsolete speed selector or primitive phone code remains: {forbidden}")
 
-pause_start = source.index("YunoMeta_setVisible(FALSE);", source.index("else if(gameState==STATE_PLAYING)"))
-if not (source.index("SPR_update();", pause_start) < source.index("SYS_doVBlankProcess();", pause_start) < source.index("drawPhoneContacts();", pause_start)):
-    raise SystemExit("FAIL: phone must not be drawn until hidden sprite-table DMA is flushed")
+play_start = source.index("else if(gameState==STATE_PLAYING)")
+play_block = source[play_start:].split("else if(gameState==STATE_PHONE_CONTACTS)", 1)[0]
+if not (
+    play_block.index("VDP_setEnable(FALSE);")
+    < play_block.index("YunoMeta_setVisible(FALSE);")
+    < play_block.index("SPR_update();")
+    < play_block.index("SYS_doVBlankProcess();")
+    < play_block.index("drawPhoneContacts();")
+):
+    raise SystemExit("FAIL: screen must be blanked before SAT commit and phone rendering")
+
+phone_image = source.split("static bool drawPhoneImage(void)", 1)[1].split("static void drawPhoneContacts(void)", 1)[0]
+if "VDP_setEnable(TRUE);" in phone_image:
+    raise SystemExit("FAIL: phone image helper must not reveal a partially drawn phone")
+for start, end in (
+    ("static void drawPhoneContacts(void)", "static void drawPhoneChat(void)"),
+    ("static void drawPhoneChat(void)", "static void closePhone(void)"),
+):
+    block = source.split(start, 1)[1].split(end, 1)[0]
+    if not (
+        block.index("VDP_waitDMACompletion();")
+        < block.index("VDP_setEnable(TRUE);")
+    ):
+        raise SystemExit("FAIL: phone display must be enabled only after the complete UI is drawn")
 
 if source.count("if(pressed&BUTTON_START)closePhone();") != 2:
     raise SystemExit("FAIL: START must close the phone from contacts and chat")
