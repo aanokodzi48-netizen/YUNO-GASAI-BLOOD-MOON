@@ -1,5 +1,4 @@
 XGM2 menu_music "menu_music.vgm"
-SPRITE yuno "yuno.png" 4 4 FAST 5
 IMAGE title "title.png" BEST
 IMAGE phone_ui "phone_ui.png" BEST
 SPRITE yuno_meta_head "yuno_idle_r1_c1.png" 4 4 NONE 0 NONE NONE FAST FALSE
