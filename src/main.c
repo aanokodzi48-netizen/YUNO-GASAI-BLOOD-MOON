@@ -92,6 +92,10 @@ static const u16 whitePalette[16]={
     0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
     RGB24_TO_VDPCOLOR(0xFFFFFF)
 };
+static const u16 lightBluePalette[16]={
+    0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+    RGB24_TO_VDPCOLOR(0x8DE8FF)
+};
 
 static u16 screenColumns(void){return (u16)(VDP_getScreenWidth()>>3);}
 static u16 screenRows(void){return (u16)(VDP_getScreenHeight()>>3);}
@@ -162,10 +166,9 @@ static u16 russianTextLength(const char *text)
     return count;
 }
 
-static void drawRussianText(const char *text,u16 x,u16 y,bool selected)
+static void drawRussianTextWithPalette(const char *text,u16 x,u16 y,u16 palette)
 {
     const u8 *p=(const u8*)text;
-    u16 palette=selected?PAL1:PAL2;
     u16 columns=screenColumns();
     while(*p && x<columns)
     {
@@ -177,6 +180,11 @@ static void drawRussianText(const char *text,u16 x,u16 y,bool selected)
                     (u16)(ruFontTileBase+(u16)glyph)),x,y);
         x++;
     }
+}
+
+static void drawRussianText(const char *text,u16 x,u16 y,bool selected)
+{
+    drawRussianTextWithPalette(text,x,y,selected?PAL1:PAL2);
 }
 
 static void drawCenteredRussian(const char *text,u16 y,bool selected)
@@ -387,11 +395,13 @@ static bool drawPhoneImage(void)
     u16 py=(u16)((rows-PHONE_IMAGE_HEIGHT_TILES)>>1);
     u32 tileEnd=(u32)TILE_USER_INDEX+(u32)phone_ui.tileset->numTile;
 
+    /* Hold the screen black until the complete phone UI has been rebuilt. */
+    VDP_setEnable(FALSE);
+
     /* Keep phone art in user VRAM and outside SGDK's sprite allocation. */
     if(tileEnd>(u32)TILE_SPRITE_INDEX)
         return FALSE;
 
-    VDP_setEnable(FALSE);
     VDP_clearPlane(BG_A,TRUE);
     VDP_clearPlane(BG_B,TRUE);
     VDP_setBackgroundColor(0);
@@ -401,16 +411,15 @@ static bool drawPhoneImage(void)
         px,py,TRUE,TRUE))
     {
         VDP_waitDMACompletion();
-        VDP_setEnable(TRUE);
         return FALSE;
     }
 
-    /* PAL1 is used by the phone art; PAL2 is the gold UI text palette. */
+    /* PAL1 belongs to the phone art, PAL2 is gold, PAL0 is light blue. */
+    PAL_setPalette(PAL0,lightBluePalette,DMA);
     PAL_setPalette(PAL2,goldPalette,DMA);
     VDP_setTextPlane(BG_A);
     VDP_setTextPriority(TRUE);
     VDP_waitDMACompletion();
-    VDP_setEnable(TRUE);
     return TRUE;
 }
 
@@ -422,14 +431,20 @@ static void drawPhoneContacts(void)
     if(!drawPhoneImage())
     {
         VDP_clearPlane(BG_A,TRUE);
+        VDP_setTextPlane(BG_A);
+        VDP_setTextPriority(TRUE);
         drawCenteredRussian("ОШИБКА ТЕЛЕФОНА",13,TRUE);
         drawCenteredRussian("СТАРТ: ВЫХОД",16,FALSE);
+        VDP_waitDMACompletion();
+        VDP_setEnable(TRUE);
         return;
     }
 
     drawRussianText("КОНТАКТЫ",(u16)(px+3),(u16)(py+3),FALSE);
-    drawRussianText("> ЮКИ",(u16)(px+4),(u16)(py+6),TRUE);
+    drawRussianTextWithPalette("> ЮКИ",(u16)(px+4),(u16)(py+6),PAL0);
     drawRussianText("X: ВЫБРАТЬ",(u16)(px+3),(u16)(py+8),FALSE);
+    VDP_waitDMACompletion();
+    VDP_setEnable(TRUE);
 }
 
 static void drawPhoneChat(void)
@@ -440,8 +455,12 @@ static void drawPhoneChat(void)
     if(!drawPhoneImage())
     {
         VDP_clearPlane(BG_A,TRUE);
+        VDP_setTextPlane(BG_A);
+        VDP_setTextPriority(TRUE);
         drawCenteredRussian("ОШИБКА ТЕЛЕФОНА",13,TRUE);
         drawCenteredRussian("СТАРТ: ВЫХОД",16,FALSE);
+        VDP_waitDMACompletion();
+        VDP_setEnable(TRUE);
         return;
     }
 
@@ -449,13 +468,18 @@ static void drawPhoneChat(void)
     drawRussianText("СООБЩЕНИЙ",(u16)(px+2),(u16)(py+5),FALSE);
     drawRussianText("НЕТ",(u16)(px+6),(u16)(py+6),TRUE);
     drawRussianText("C: НАЗАД",(u16)(px+4),(u16)(py+8),TRUE);
+    VDP_waitDMACompletion();
+    VDP_setEnable(TRUE);
 }
 
 static void closePhone(void)
 {
+    VDP_setEnable(FALSE);
     drawBlankPlayfield();
     YunoMeta_setVisible(TRUE);
     SPR_update();
+    SYS_doVBlankProcess();
+    VDP_setEnable(TRUE);
     gameState=STATE_PLAYING;
 }
 
@@ -535,11 +559,11 @@ int main(bool hardReset)
         {
             if(pressed&BUTTON_START)
             {
-                /* Commit sprite hiding before the phone planes are revealed.
-                   Otherwise the previous visible SAT can flash Yuno over the phone. */
+                /* Blank the display immediately, then commit the hidden SAT.
+                   The phone renderer keeps the screen off until its full UI is ready. */
+                VDP_setEnable(FALSE);
                 YunoMeta_setVisible(FALSE);
                 SPR_update();
-                /* SPR_update queues SAT DMA; VBlank processing commits it. */
                 SYS_doVBlankProcess();
                 gameState=STATE_PHONE_CONTACTS;
                 drawPhoneContacts();
