@@ -21,7 +21,7 @@ required = {
     "phone user VRAM base": "TILE_USER_INDEX",
     "sprite VRAM boundary": "TILE_SPRITE_INDEX",
     "light-blue contact color": "RGB24_TO_VDPCOLOR(0x8DE8FF)",
-    "light-blue contact palette": "drawRussianTextWithPalette("> ЮКИ"",
+    "light-blue contact palette": 'drawRussianTextWithPalette("> ЮКИ"',
     "Yuno hidden on phone": "YunoMeta_setVisible(FALSE)",
     "queued SAT DMA flushed at VBlank": "SYS_doVBlankProcess()",
     "Yuno restored on close": "YunoMeta_setVisible(TRUE)",
