@@ -39,7 +39,7 @@ jobs:
           make sgdk -j2
           sudo make install
       - name: Validate indexed assets
-        run: python3 tools/validate_assets.py res/yuno.png res/title.png res/phone_ui.png
+        run: python3 tools/validate_assets.py res/title.png res/phone_ui.png
       - name: Validate Yuno metasprite parts
         run: python3 tools/validate_yuno_assets.py res
       - name: Validate game UI logic
