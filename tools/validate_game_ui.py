@@ -48,22 +48,33 @@ if not (
 ):
     raise SystemExit("FAIL: screen must be blanked before SAT commit and phone rendering")
 
-phone_image = source.split("static bool drawPhoneImage(void)", 1)[1].split("static void drawPhoneContacts(void)", 1)[0]
+phone_image = source.split("static bool drawPhoneImage(void)", 1)[1].split("static void drawPhoneContacts(bool initializePhone)", 1)[0]
 if "VDP_setEnable(TRUE);" in phone_image:
     raise SystemExit("FAIL: phone image helper must not reveal a partially drawn phone")
-for start, end in (
-    ("static void drawPhoneContacts(void)", "static void drawPhoneChat(void)"),
-    ("static void drawPhoneChat(void)", "static void closePhone(void)"),
+
+contacts_block = source.split("static void drawPhoneContacts(bool initializePhone)", 1)[1].split("static void drawPhoneChat(void)", 1)[0]
+if "if(initializePhone)" not in contacts_block or "if(!drawPhoneImage())" not in contacts_block:
+    raise SystemExit("FAIL: phone artwork should only be initialized on phone entry")
+if "VDP_clearPlane(BG_A,TRUE);" not in contacts_block:
+    raise SystemExit("FAIL: contacts overlay must clear only BG_A when returning from chat")
+if not (
+    contacts_block.index("VDP_waitDMACompletion();")
+    < contacts_block.index("VDP_setEnable(TRUE);")
 ):
-    block = source.split(start, 1)[1].split(end, 1)[0]
-    if not (
-        block.index("VDP_waitDMACompletion();")
-        < block.index("VDP_setEnable(TRUE);")
-    ):
-        raise SystemExit("FAIL: phone display must be enabled only after the complete UI is drawn")
+    raise SystemExit("FAIL: phone display must be enabled only after initial phone UI is drawn")
+
+chat_block = source.split("static void drawPhoneChat(void)", 1)[1].split("static void closePhone(void)", 1)[0]
+if "drawPhoneImage(" in chat_block or "VDP_setEnable(FALSE);" in chat_block or "VDP_setEnable(TRUE);" in chat_block:
+    raise SystemExit("FAIL: switching to chat must not reload the phone or blank the display")
+if "VDP_clearPlane(BG_A,TRUE);" not in chat_block or "VDP_waitDMACompletion();" not in chat_block:
+    raise SystemExit("FAIL: chat must update only the foreground text plane")
 
 if source.count("if(pressed&BUTTON_START)closePhone();") != 2:
     raise SystemExit("FAIL: START must close the phone from contacts and chat")
+if "drawPhoneContacts(TRUE);" not in source:
+    raise SystemExit("FAIL: entering phone must initialize the phone image once")
+if "drawPhoneContacts(FALSE);" not in source:
+    raise SystemExit("FAIL: returning from chat must preserve the phone image")
 if "else if(pressed&BUTTON_X)" not in source:
     raise SystemExit("FAIL: X must open the selected contact")
 if "else if(pressed&BUTTON_C)" not in source:
