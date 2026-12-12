@@ -44,7 +44,7 @@ if not (
     < play_block.index("YunoMeta_setVisible(FALSE);")
     < play_block.index("SPR_update();")
     < play_block.index("SYS_doVBlankProcess();")
-    < play_block.index("drawPhoneContacts();")
+    < play_block.index("drawPhoneContacts(TRUE);")
 ):
     raise SystemExit("FAIL: screen must be blanked before SAT commit and phone rendering")
 
