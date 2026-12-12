@@ -423,28 +423,37 @@ static bool drawPhoneImage(void)
     return TRUE;
 }
 
-static void drawPhoneContacts(void)
+static void drawPhoneContacts(bool initializePhone)
 {
     u16 px=(u16)((screenColumns()-PHONE_IMAGE_WIDTH_TILES)>>1);
     u16 py=(u16)((screenRows()-PHONE_IMAGE_HEIGHT_TILES)>>1);
 
-    if(!drawPhoneImage())
+    if(initializePhone)
     {
+        if(!drawPhoneImage())
+        {
+            VDP_clearPlane(BG_A,TRUE);
+            VDP_setTextPlane(BG_A);
+            VDP_setTextPriority(TRUE);
+            drawCenteredRussian("ОШИБКА ТЕЛЕФОНА",13,TRUE);
+            drawCenteredRussian("СТАРТ: ВЫХОД",16,FALSE);
+            VDP_waitDMACompletion();
+            VDP_setEnable(TRUE);
+            return;
+        }
+    }
+    else
+    {
+        /* Keep the phone artwork on BG_B; replace only the text overlay. */
         VDP_clearPlane(BG_A,TRUE);
-        VDP_setTextPlane(BG_A);
-        VDP_setTextPriority(TRUE);
-        drawCenteredRussian("ОШИБКА ТЕЛЕФОНА",13,TRUE);
-        drawCenteredRussian("СТАРТ: ВЫХОД",16,FALSE);
-        VDP_waitDMACompletion();
-        VDP_setEnable(TRUE);
-        return;
     }
 
     drawRussianText("КОНТАКТЫ",(u16)(px+3),(u16)(py+3),FALSE);
     drawRussianTextWithPalette("> ЮКИ",(u16)(px+4),(u16)(py+6),PAL0);
     drawRussianText("X: ВЫБРАТЬ",(u16)(px+3),(u16)(py+8),FALSE);
     VDP_waitDMACompletion();
-    VDP_setEnable(TRUE);
+    if(initializePhone)
+        VDP_setEnable(TRUE);
 }
 
 static void drawPhoneChat(void)
@@ -452,24 +461,13 @@ static void drawPhoneChat(void)
     u16 px=(u16)((screenColumns()-PHONE_IMAGE_WIDTH_TILES)>>1);
     u16 py=(u16)((screenRows()-PHONE_IMAGE_HEIGHT_TILES)>>1);
 
-    if(!drawPhoneImage())
-    {
-        VDP_clearPlane(BG_A,TRUE);
-        VDP_setTextPlane(BG_A);
-        VDP_setTextPriority(TRUE);
-        drawCenteredRussian("ОШИБКА ТЕЛЕФОНА",13,TRUE);
-        drawCenteredRussian("СТАРТ: ВЫХОД",16,FALSE);
-        VDP_waitDMACompletion();
-        VDP_setEnable(TRUE);
-        return;
-    }
-
+    /* BG_B still contains the phone; only redraw its foreground text. */
+    VDP_clearPlane(BG_A,TRUE);
     drawRussianText("ЧАТ: ЮКИ",(u16)(px+4),(u16)(py+3),FALSE);
     drawRussianText("СООБЩЕНИЙ",(u16)(px+2),(u16)(py+5),FALSE);
     drawRussianText("НЕТ",(u16)(px+6),(u16)(py+6),TRUE);
     drawRussianText("C: НАЗАД",(u16)(px+4),(u16)(py+8),TRUE);
     VDP_waitDMACompletion();
-    VDP_setEnable(TRUE);
 }
 
 static void closePhone(void)
@@ -566,7 +564,7 @@ int main(bool hardReset)
                 SPR_update();
                 SYS_doVBlankProcess();
                 gameState=STATE_PHONE_CONTACTS;
-                drawPhoneContacts();
+                drawPhoneContacts(TRUE);
             }
             else movePlayer(pad);
         }
@@ -585,7 +583,7 @@ int main(bool hardReset)
             else if(pressed&BUTTON_C)
             {
                 gameState=STATE_PHONE_CONTACTS;
-                drawPhoneContacts();
+                drawPhoneContacts(FALSE);
             }
         }
 
