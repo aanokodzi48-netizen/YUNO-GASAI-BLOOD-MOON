@@ -444,8 +444,8 @@ static void drawPhoneContacts(bool initializePhone)
     }
     else
     {
-        /* Keep the phone artwork on BG_B; replace only the text overlay. */
-        VDP_clearPlane(BG_A,TRUE);
+        /* Keep the phone artwork and unrelated plane-A tiles; replace only the phone text area. */
+        VDP_clearTileMapRect(BG_A,(u16)(px+1),(u16)(py+2),14,9);
     }
 
     drawRussianText("КОНТАКТЫ",(u16)(px+3),(u16)(py+3),FALSE);
@@ -461,12 +461,12 @@ static void drawPhoneChat(void)
     u16 px=(u16)((screenColumns()-PHONE_IMAGE_WIDTH_TILES)>>1);
     u16 py=(u16)((screenRows()-PHONE_IMAGE_HEIGHT_TILES)>>1);
 
-    /* BG_B still contains the phone; only redraw its foreground text. */
-    VDP_clearPlane(BG_A,TRUE);
+    /* BG_B still contains the phone; update only the phone text rectangle. */
+    VDP_clearTileMapRect(BG_A,(u16)(px+1),(u16)(py+2),14,9);
     drawRussianText("ЧАТ: ЮКИ",(u16)(px+4),(u16)(py+3),FALSE);
     drawRussianText("СООБЩЕНИЙ",(u16)(px+2),(u16)(py+5),FALSE);
-    drawRussianText("НЕТ",(u16)(px+6),(u16)(py+6),TRUE);
-    drawRussianText("C: НАЗАД",(u16)(px+4),(u16)(py+8),TRUE);
+    drawRussianTextWithPalette("НЕТ",(u16)(px+6),(u16)(py+6),PAL0);
+    drawRussianTextWithPalette("C: НАЗАД",(u16)(px+4),(u16)(py+8),PAL0);
     VDP_waitDMACompletion();
 }
 
