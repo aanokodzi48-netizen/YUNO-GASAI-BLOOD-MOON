@@ -55,8 +55,8 @@ if "VDP_setEnable(TRUE);" in phone_image:
 contacts_block = source.split("static void drawPhoneContacts(bool initializePhone)", 1)[1].split("static void drawPhoneChat(void)", 1)[0]
 if "if(initializePhone)" not in contacts_block or "if(!drawPhoneImage())" not in contacts_block:
     raise SystemExit("FAIL: phone artwork should only be initialized on phone entry")
-if "VDP_clearPlane(BG_A,TRUE);" not in contacts_block:
-    raise SystemExit("FAIL: contacts overlay must clear only BG_A when returning from chat")
+if "VDP_clearTileMapRect(BG_A,(u16)(px+1),(u16)(py+2),14,9);" not in contacts_block:
+    raise SystemExit("FAIL: returning to contacts must clear only the phone text rectangle")
 if not (
     contacts_block.index("VDP_waitDMACompletion();")
     < contacts_block.index("VDP_setEnable(TRUE);")
@@ -66,8 +66,10 @@ if not (
 chat_block = source.split("static void drawPhoneChat(void)", 1)[1].split("static void closePhone(void)", 1)[0]
 if "drawPhoneImage(" in chat_block or "VDP_setEnable(FALSE);" in chat_block or "VDP_setEnable(TRUE);" in chat_block:
     raise SystemExit("FAIL: switching to chat must not reload the phone or blank the display")
-if "VDP_clearPlane(BG_A,TRUE);" not in chat_block or "VDP_waitDMACompletion();" not in chat_block:
-    raise SystemExit("FAIL: chat must update only the foreground text plane")
+if "VDP_clearTileMapRect(BG_A,(u16)(px+1),(u16)(py+2),14,9);" not in chat_block or "VDP_waitDMACompletion();" not in chat_block:
+    raise SystemExit("FAIL: chat must update only the phone text rectangle")
+if 'drawRussianTextWithPalette("НЕТ"' not in chat_block or 'drawRussianTextWithPalette("C: НАЗАД"' not in chat_block:
+    raise SystemExit("FAIL: chat status and back hint must use the light-blue palette")
 
 if source.count("if(pressed&BUTTON_START)closePhone();") != 2:
     raise SystemExit("FAIL: START must close the phone from contacts and chat")
